@@ -41,11 +41,16 @@ test('the new-chat project is always listed', () => {
   assert.deepEqual(config.chats.listProjects, ['zz', 'lte-duty']);
 });
 
-test('buttons follow the chat subject kind', () => {
+test('both buttons on every chat by default; a prompt can be limited to issues or PRs', () => {
   const { config } = normalizeConfig(DEFAULT_CONFIG);
 
-  assert.deepEqual(buttonPrompts(config, { kind: 'issue' }).map((p) => p.id), ['work']);
-  assert.deepEqual(buttonPrompts(config, { kind: 'pr' }).map((p) => p.id), ['review']);
+  assert.deepEqual(buttonPrompts(config, { kind: 'issue' }).map((p) => p.id), ['work', 'review']);
+  assert.deepEqual(buttonPrompts(config, { kind: 'pr' }).map((p) => p.id), ['work', 'review']);
+
+  const limited = { prompts: config.prompts.map((p) => (p.id === 'work' ? { ...p, for: 'issue' } : p)) };
+
+  assert.deepEqual(buttonPrompts(limited, { kind: 'pr' }).map((p) => p.id), ['review']);
+  assert.deepEqual(buttonPrompts(limited, null).map((p) => p.id), ['work', 'review']);
 });
 
 test('slug avoids ids already taken', () => {

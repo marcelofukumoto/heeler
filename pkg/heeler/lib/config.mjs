@@ -84,10 +84,10 @@ export const DEFAULT_CONFIG = Object.freeze({
   ],
   prompts: [
     {
-      id: 'work', label: 'Work on it', for: 'issue', button: true, text: WORK_ON_IT,
+      id: 'work', label: 'Work on it', for: 'any', button: true, text: WORK_ON_IT,
     },
     {
-      id: 'review', label: 'Review it', for: 'pr', button: true, text: `${ REVIEW_IT }{reviewRun}`,
+      id: 'review', label: 'Review it', for: 'any', button: true, text: `${ REVIEW_IT }{reviewRun}`,
     },
     {
       id: 'status', label: 'Where it stands', for: 'any', button: false, text: 'This chat is about the {kind} {url} ("{title}"). Read it, its comments and its latest activity, and tell me where it stands and what is waiting on me.',
