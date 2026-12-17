@@ -63,7 +63,7 @@ test('a chat that never ran, a bad id, and the cache', () => {
   assert.deepEqual(Object.keys(out), ['p-heeler-2']);
   assert.equal(out['p-heeler-2'].first, '');
   assert.ok(out['p-heeler-2'].last, 'falls back to when the chat was made');
-  assert.ok(fs.existsSync(path.join(root, '.heeler/read-cache.json')));
+  assert.ok(fs.existsSync(path.join(root, '.heeler/read-cache-v2.json')));
 });
 
 test('a queued first message reads as working before the pane is up', () => {
@@ -93,4 +93,59 @@ test('the doing line', () => {
   assert.equal(doingText({ state: 'working', step: 'S', now: { text: 'N' } }), 'S — N');
   assert.equal(doingText({ state: 'input', step: 'S', now: { text: 'Asking: ?' } }), 'Asking: ?');
   assert.equal(doingText({ state: 'working', tasks: 2 }), '2 background tasks running');
+});
+
+/** A PATH with a fake tmux (one pane per id given) and a fake ps (claude under each pane, plus `extra`). */
+function fakeTools(ids, extra = []) {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'heeler-bin-'));
+  const panes = ids.map((id, i) => `mc-${ id } ${ 1000 + i * 10 }`).join('\n');
+  const ps = [
+    ...ids.flatMap((id, i) => [`${ 1001 + i * 10 } ${ 1000 + i * 10 } /bin/bash /seed/claude-session.sh`, `${ 1002 + i * 10 } ${ 1001 + i * 10 } claude --dangerously-skip-permissions`, `${ 1003 + i * 10 } ${ 1002 + i * 10 } node /x/mcp-server.js`]),
+    ...extra,
+  ].join('\n');
+
+  fs.writeFileSync(path.join(bin, 'tmux'), `#!/bin/sh\nprintf '%s\\n' '${ panes }'\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'ps'), `#!/bin/sh\nprintf '%s\\n' '${ ps }'\n`, { mode: 0o755 });
+
+  return `${ bin }:${ process.env.PATH }`;
+}
+
+function readWith(home, ids, PATH) {
+  return JSON.parse(execFileSync('node', ['-e', CHAT_READ, home, projectKey(CWD), '', ...ids], { encoding: 'utf8', env: { ...process.env, PATH } }));
+}
+
+test('states with a live pane: stale leftovers read idle, fresh ones working, a question waits for you', () => {
+  const fresh = new Date().toISOString();
+  const at = (e, t) => ({ ...e, timestamp: t });
+  const { root, home } = agentHome([
+    ['p-heeler-5', [at(user('do it'), old)], U(5)],
+    ['p-heeler-6', [at(user('do it'), fresh)], U(6)],
+    ['p-heeler-7', [at(asst([{ type: 'tool_use', id: 'q', name: 'AskUserQuestion', input: { questions: [{ question: 'Which?' }] } }]), old)], U(7)],
+    ['p-heeler-8', [at(user('go'), old), at(asst([{ type: 'text', text: 'ok' }]), old), at(user('[Request interrupted by user]'), old)], U(8)],
+    ['p-heeler-9', [at(asst([{ type: 'text', text: 'done' }]), old)], U(9)],
+    ['p-heeler-10', [at(asst([{ type: 'text', text: 'done' }]), old)], U(9).replace('9', 'a')],
+  ]);
+
+  // An old queue file next to a live pane is a message that was never read, not a start.
+  fs.mkdirSync(path.join(root, '.queue'));
+  fs.writeFileSync(path.join(root, '.queue/p-heeler-9'), 'old');
+  fs.utimesSync(path.join(root, '.queue/p-heeler-9'), new Date('2026-01-01'), new Date('2026-01-01'));
+  // A transcript nobody wrote to for a while; mtimes default to now, which would read as "recent".
+  for (const f of fs.readdirSync(path.join(home, '.claude/projects', projectKey(CWD)))) {
+    fs.utimesSync(path.join(home, '.claude/projects', projectKey(CWD), f), new Date('2026-01-01'), new Date('2026-01-01'));
+  }
+  const ids = ['p-heeler-5', 'p-heeler-6', 'p-heeler-7', 'p-heeler-8', 'p-heeler-9', 'p-heeler-10'];
+  // p-heeler-10's claude runs a command (pane 1050 -> 1051 -> claude 1052 -> 1099).
+  const out = readWith(home, ids, fakeTools(ids, ['1099 1052 /bin/sh /workspaces/.conversation/bin/conv-shell yarn build']));
+
+  assert.deepEqual(Object.fromEntries(ids.map((id) => [id, out[id].state])), {
+    'p-heeler-5':  'idle',
+    'p-heeler-6':  'working',
+    'p-heeler-7':  'input',
+    'p-heeler-8':  'idle',
+    'p-heeler-9':  'idle',
+    'p-heeler-10': 'working',
+  });
+  assert.equal(out['p-heeler-10'].procs, 1, 'the MCP server is not a command');
+  assert.equal(out['p-heeler-8'].said.text, 'go', 'an interruption is not something you said');
 });

@@ -452,7 +452,7 @@ export default {
             <textarea
               v-model="p.text"
               :class="['hl-field', 'st__prompt', { 'hl-field--bad': err('prompts', `${ i }.text`) }]"
-              rows="6"
+              rows="10"
             />
             <p
               v-if="err('prompts', `${ i }.text`)"

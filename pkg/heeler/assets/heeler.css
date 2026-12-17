@@ -81,7 +81,7 @@ a.hl-chip:hover { border-color: var(--hl-accent); color: var(--hl-accent-strong)
 .hl-count { font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--hl-hover); color: var(--hl-muted); font-weight: 600; }
 .hl-tab--on .hl-count { background: var(--hl-accent-soft); color: var(--hl-accent-strong); }
 
-.hl-pills { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; scrollbar-width: thin; }
+.hl-pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; }
 .hl-pill {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
   border: 1px solid var(--hl-line); background: var(--hl-bg); color: var(--hl-text); font-size: 12px; white-space: nowrap;

@@ -88,7 +88,7 @@ export default {
 </script>
 
 <template>
-  <header class="ch">
+  <div class="ch">
     <div class="ch__top">
       <span
         :class="['hl-dot', `hl-dot--${ chat.state }`]"
@@ -235,7 +235,7 @@ export default {
         :title="said.text"
       >You · {{ ago(said.at) }}: {{ said.text }}</span>
     </div>
-  </header>
+  </div>
 </template>
 
 <style scoped>

@@ -17,7 +17,7 @@
 //   procs   commands running under its claude right now
 //
 // A chat's transcript is found by the id its pane recorded (<home>/../sessions/<id>.id). Parsed
-// transcripts are cached by size and modification time in <home>/../.heeler/read-cache.json, so a
+// transcripts are cached by size and modification time in <home>/../.heeler/read-cache-v2.json (the version changes with the rules), so a
 // poll re-reads only the chats that moved.
 export const CHAT_READ = String.raw`
 const fs = require('fs');
@@ -25,7 +25,7 @@ const cp = require('child_process');
 const [home, projKey, , ...ids] = process.argv.slice(1);
 const root = home.replace(/\/[^/]+$/, '');
 const sessions = root + '/sessions/';
-const cacheFile = root + '/.heeler/read-cache.json';
+const cacheFile = root + '/.heeler/read-cache-v2.json';
 const URL_RE = /https?:\/\/[^\s<>()"'` + '`' + String.raw`[\]{}|\\^]+/g;
 const TRAIL = /[.,;:!?*_~>]+$/;
 const REF_RE = /(?:^|[\s(\[])([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#(\d+)\b/g;
@@ -95,7 +95,9 @@ function parse(lines) {
     for (const m of text.matchAll(/<task-id>([A-Za-z0-9]+)<\/task-id>[\s\S]*?<status>/g)) p.done[m[1]] = 1;
     if (!text || /^\s*</.test(text)) continue;
     if (!p.first) p.first = text.slice(0, 600);
-    if (!/^\s*\[Request interrupted/.test(text)) p.said = { text: text.trim().slice(0, 1500), at };
+    // An interruption is the person stopping the turn: nothing is coming after it.
+    if (/^\s*\[Request interrupted/.test(text)) { p.lastRole = 'interrupted'; continue; }
+    p.said = { text: text.trim().slice(0, 1500), at };
     for (const u of text.match(URL_RE) || []) { const url = u.replace(TRAIL, ''); if (url) p.urls.push(url); }
     for (const m of text.matchAll(REF_RE)) p.urls.push('https://github.com/' + m[1] + '/issues/' + m[2]);
     p.urls = p.urls.slice(-200);
@@ -122,7 +124,9 @@ for (const id of ids) {
   let madeAt = '';
   try { const st = fs.statSync(sessions + id); madeAt = new Date(st.birthtimeMs || st.mtimeMs).toISOString(); } catch (e) {}
   let queued = false;
-  try { queued = fs.statSync(root + '/.queue/' + id).isFile(); } catch (e) {}
+  // A first message waiting to be read means "starting" only for a few minutes: one that was never
+  // read (a pane that came up before the file landed) stays there for good.
+  try { const q = fs.statSync(root + '/.queue/' + id); queued = q.isFile() && now - q.mtimeMs < 300000; } catch (e) {}
   let uuid = '';
   try { uuid = fs.readFileSync(sessions + id + '.id', 'utf8').trim(); } catch (e) {}
   let p = null;
@@ -143,10 +147,14 @@ for (const id of ids) {
   const openNames = Object.values(p.open);
   const tasks = Object.entries(p.launched).filter(([t, at]) => !p.done[t] && now - Date.parse(at || 0) < SIX_H).length;
   const procs = alive ? procsOf(panes[id]) : 0;
+  // An unanswered message or an unfinished tool call is work only while it is fresh: claude that
+  // was stopped or restarted mid-turn leaves either behind for good. Commands, background tasks and
+  // a transcript still being written say "working" at any age.
+  const fresh = now - Date.parse(p.last || 0) < 1800000;
   let state = 'idle';
   if (!alive) state = queued ? 'working' : 'asleep';
   else if (openNames.some((n) => n === 'AskUserQuestion' || n === 'ExitPlanMode')) state = 'input';
-  else if (queued || openNames.length || p.lastRole === 'user' || procs || tasks || recent) state = 'working';
+  else if (queued || procs || tasks || recent || (fresh && (openNames.length || p.lastRole === 'user'))) state = 'working';
   out[id] = { state, first: p.first, said: p.said, urls: p.urls, now: p.now, step: p.step, last: p.last || madeAt, tasks, procs };
 }
 try { fs.mkdirSync(root + '/.heeler', { recursive: true }); fs.writeFileSync(cacheFile + '.tmp', JSON.stringify(keep)); fs.renameSync(cacheFile + '.tmp', cacheFile); } catch (e) {}
