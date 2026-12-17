@@ -389,7 +389,7 @@ export default {
 .fw__kind--draft { color: var(--hl-muted); }
 .fw__main { flex: 1; min-width: 0; }
 .fw__title-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.fw__title { border: 0; background: transparent; padding: 0; text-align: left; font-weight: 600; color: var(--hl-text); font-size: 14px; }
+.fw__title { border: 0; background: transparent; padding: 0; text-align: left; font-weight: 600; color: var(--hl-text); font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
 .fw__title:hover { color: var(--hl-accent-strong); text-decoration: underline; }
 .fw__draft { font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--hl-line); color: var(--hl-muted); }
 .fw__label { font-size: 11px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--label); color: var(--hl-text); background: color-mix(in srgb, var(--label) 15%, transparent); }
@@ -406,7 +406,8 @@ export default {
   .fw .hl-modal__head { flex-wrap: wrap; }
   .fw__search { order: 10; flex: 1 1 100%; width: auto; max-width: none; }
   .fw__updated { display: none; }
-  .fw__lists { padding: 0 6px; }
+  .fw__lists { padding: 0 4px; }
+  .fw__lists .hl-tab { padding: 10px 7px; font-size: 13.5px; gap: 4px; }
   .fw__repos { padding: 8px 12px; }
   .fw__row { flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; padding: 12px 14px; }
   .fw__kind { margin-top: 3px; }

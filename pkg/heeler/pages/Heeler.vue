@@ -199,9 +199,9 @@ export default {
     const first = this.rows.find((r) => r.id === want) || this.visible[0];
 
     if (first) {
-      this.open(first.id);
       // A phone opens on the list, unless the address named a chat.
       this.screen = this.narrow && location.hash.length > 1 && first.id === want ? 'chat' : 'list';
+      this.open(first.id);
     }
     this.timers = [
       setInterval(() => !document.hidden && this.refreshReads(), READ_MS),
@@ -336,6 +336,9 @@ export default {
 
     /** Open a chat and, on a phone, go to its screen, as an entry the phone's back can leave. */
     show(id) {
+      if (this.narrow) {
+        this.screen = 'chat';
+      }
       this.open(id, !this.narrow);
       this.menu = false;
       if (!this.narrow) {
@@ -388,7 +391,10 @@ export default {
         this.archived = row.archived;
       }
       this.current = id;
-      this.opened = [id, ...this.opened.filter((x) => x !== id)].slice(0, KEEP_PANES);
+      // A pane is a live connection: on a phone only the chat on screen (and the one before) keeps one.
+      if (!this.narrow || this.screen === 'chat') {
+        this.opened = [id, ...this.opened.filter((x) => x !== id)].slice(0, this.narrow ? 2 : KEEP_PANES);
+      }
       if (setHash && location.hash.slice(1) !== id) {
         history.replaceState(history.state, '', `#${ id }`);
       }
@@ -565,11 +571,10 @@ export default {
         const next = this.visible[0];
 
         this.current = '';
-        if (next) {
-          this.open(next.id);
-        }
         if (this.narrow) {
           this.back();
+        } else if (next) {
+          this.open(next.id);
         }
       } catch (e) {
         this.flash(`Could not end the chat: ${ e.message }`);
