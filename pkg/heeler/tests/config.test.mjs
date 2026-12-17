@@ -12,14 +12,14 @@ test('the seed holds the repos we handle, three lists and the prompts', () => {
   assert.ok(config.repos.includes('harvester/harvester-ui-extension'));
   assert.ok(config.repos.includes('longhorn/longhorn-ui'));
   assert.deepEqual(config.lists.map((l) => l.id), ['reviews', 'mine', 'new-work']);
-  assert.deepEqual(buttonPrompts(config, null).map((p) => p.label), ['Work on it', 'Review it']);
+  assert.deepEqual(buttonPrompts(config, null).map((p) => p.label), ['Work on it', 'Review it', 'Start a review', 'Check the issue', 'Where it stands']);
   // A chat started from Find work just starts: no list sends a first message unless configured to.
   assert.deepEqual(config.lists.map((l) => l.opening), ['', '', '']);
   for (const id of ['status', 'pickup', 'review-start']) {
     assert.ok(promptById(config, id), `${ id } is there to pick as a list's opening`);
   }
   // The buttons say what the chat is about, since the chat may have started empty.
-  assert.ok(buttonPrompts(config, null).every((p) => p.text.startsWith('{about}')));
+  assert.ok(buttonPrompts(config, null).every((p) => /\{about\}|\{url\}/.test(p.text)));
 });
 
 test('anything missing or wrong falls back to the seed, and says so', () => {
@@ -48,13 +48,13 @@ test('the new-chat project is always listed', () => {
 test('both buttons on every chat by default; a prompt can be limited to issues or PRs', () => {
   const { config } = normalizeConfig(DEFAULT_CONFIG);
 
-  assert.deepEqual(buttonPrompts(config, { kind: 'issue' }).map((p) => p.id), ['work', 'review']);
-  assert.deepEqual(buttonPrompts(config, { kind: 'pr' }).map((p) => p.id), ['work', 'review']);
+  assert.deepEqual(buttonPrompts(config, { kind: 'issue' }).map((p) => p.id), ['work', 'review', 'pickup', 'status']);
+  assert.deepEqual(buttonPrompts(config, { kind: 'pr' }).map((p) => p.id), ['work', 'review', 'review-start', 'status']);
 
   const limited = { prompts: config.prompts.map((p) => (p.id === 'work' ? { ...p, for: 'issue' } : p)) };
 
-  assert.deepEqual(buttonPrompts(limited, { kind: 'pr' }).map((p) => p.id), ['review']);
-  assert.deepEqual(buttonPrompts(limited, null).map((p) => p.id), ['work', 'review']);
+  assert.deepEqual(buttonPrompts(limited, { kind: 'pr' }).map((p) => p.id), ['review', 'review-start', 'status']);
+  assert.deepEqual(buttonPrompts(limited, null).map((p) => p.id), ['work', 'review', 'review-start', 'pickup', 'status']);
 });
 
 test('slug avoids ids already taken', () => {

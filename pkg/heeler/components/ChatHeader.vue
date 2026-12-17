@@ -110,7 +110,7 @@ export default {
         title="Rename"
         @click="startEdit"
       >
-        {{ chat.title }}
+        <span class="ch__title-text">{{ chat.title }}</span>
         <HIcon
           name="pencil"
           :size="13"
@@ -123,7 +123,7 @@ export default {
         <button
           v-for="p in buttons"
           :key="p.id"
-          class="hl-btn hl-btn--accent"
+          class="hl-btn hl-btn--soft ch__prompt"
           :data-prompt="p.id"
           @click="$emit('prompt', p)"
         >
@@ -241,7 +241,9 @@ export default {
 <style scoped>
 .ch { padding: 12px 16px 8px; border-bottom: 1px solid var(--hl-line); background: var(--hl-bg); flex: 0 0 auto; }
 .ch__top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ch__title { border: 0; background: transparent; padding: 2px 4px; margin-left: -4px; border-radius: 4px; font-size: 17px; font-weight: 600; color: var(--hl-text); text-align: left; display: inline-flex; align-items: center; gap: 6px; max-width: 60%; }
+.ch__title { border: 0; background: transparent; padding: 2px 4px; margin-left: -4px; border-radius: 4px; font-size: 17px; font-weight: 600; color: var(--hl-text); text-align: left; display: inline-flex; align-items: center; gap: 6px; flex: 1 1 240px; min-width: 0; }
+.ch__title-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.ch__prompt { font-weight: 600; }
 .ch__title:hover { background: var(--hl-hover); }
 .ch__pencil { color: var(--hl-muted); opacity: 0; }
 .ch__title:hover .ch__pencil { opacity: 1; }
@@ -249,7 +251,7 @@ export default {
 .ch__state { font-size: 12px; color: var(--hl-muted); }
 .ch__state--working { color: var(--hl-work); }
 .ch__state--input { color: var(--hl-wait); font-weight: 600; }
-.ch__actions { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ch__actions { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .ch__confirm { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
 .ch__links { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; min-height: 24px; }
 .ch__chip-kind { color: var(--hl-muted); text-transform: uppercase; font-size: 10px; letter-spacing: 0.04em; }

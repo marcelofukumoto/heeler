@@ -90,13 +90,13 @@ export const DEFAULT_CONFIG = Object.freeze({
       id: 'review', label: 'Review it', for: 'any', button: true, text: `{about}${ REVIEW_IT }{reviewRun}`,
     },
     {
-      id: 'status', label: 'Where it stands', for: 'any', button: false, text: 'This chat is about the {kind} {url} ("{title}"). Read it, its comments and its latest activity, and tell me where it stands and what is waiting on me.',
+      id: 'review-start', label: 'Start a review', for: 'pr', button: true, text: `This chat is about the pull request {url} ("{title}").\n\n${ REVIEW_START }{reviewRun}`,
     },
     {
-      id: 'pickup', label: 'Check the issue', for: 'issue', button: false, text: `This chat is about the issue {url} ("{title}").\n\n${ PICKUP_CHECK }`,
+      id: 'pickup', label: 'Check the issue', for: 'issue', button: true, text: `This chat is about the issue {url} ("{title}").\n\n${ PICKUP_CHECK }`,
     },
     {
-      id: 'review-start', label: 'Start a review', for: 'pr', button: false, text: `This chat is about the pull request {url} ("{title}").\n\n${ REVIEW_START }{reviewRun}`,
+      id: 'status', label: 'Where it stands', for: 'any', button: true, text: 'This chat is about the {kind} {url} ("{title}"). Read it, its comments and its latest activity, and tell me where it stands and what is waiting on me.',
     },
   ],
   chats: {
