@@ -46,3 +46,18 @@ test('titles', () => {
   assert.equal(isPlaceholderTitle('Chat 12'), true);
   assert.equal(titleFromFirst('/tmp/a.png\n\nCan we check the PRs'), 'Can we check the PRs');
 });
+
+test('the page\'s own changes win over a list that lags, for a while', async() => {
+  const { reconcileChats, LOCAL_MS } = await import('../lib/chats.mjs');
+  const local = { made: { 'p-heeler-2': { id: 'p-heeler-2', title: 'New', at: 1000 } }, ended: { 'p-heeler-1': 1000 } };
+  const stale = [{ id: 'p-heeler-1', title: 'Ended' }, { id: 'p-lte-duty-3', title: 'Old' }];
+
+  assert.deepEqual(reconcileChats(stale, local, 2000).map((s) => s.id), ['p-lte-duty-3', 'p-heeler-2']);
+  // The agent catches up: the corrections are dropped.
+  assert.deepEqual(reconcileChats([{ id: 'p-lte-duty-3' }, { id: 'p-heeler-2', title: 'New' }], local, 3000).map((s) => s.id), ['p-lte-duty-3', 'p-heeler-2']);
+  assert.deepEqual(local, { made: {}, ended: {} });
+  // A correction the agent never confirms expires.
+  const l2 = { made: {}, ended: { x: 0 } };
+
+  assert.deepEqual(reconcileChats([{ id: 'x' }], l2, LOCAL_MS + 1).map((s) => s.id), ['x']);
+});

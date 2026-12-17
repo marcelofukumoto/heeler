@@ -20,7 +20,7 @@ import {
   waitForAgents, listChats, startChat, renameChat, endChat, readChats, sendToChat, ensureFirstMessage, chatCommand,
 } from '../lib/agent';
 import {
-  chatRows, sortChats, filterChats, chatsBySubject, nextChatTitle, isPlaceholderTitle, titleFromFirst,
+  chatRows, sortChats, filterChats, chatsBySubject, nextChatTitle, isPlaceholderTitle, titleFromFirst, reconcileChats,
 } from '../lib/chats.mjs';
 import { promptById } from '../lib/config.mjs';
 import { chatTitleFor, fillPrompt, subjectKey } from '../lib/subjects.mjs';
@@ -101,6 +101,7 @@ export default {
   async mounted() {
     this.renamed = new Set();
     this.changes = 0;
+    this.local = { made: {}, ended: {} };
     window.addEventListener('hashchange', this.fromHash);
     document.addEventListener('visibilitychange', this.onVisible);
     try {
@@ -161,7 +162,7 @@ export default {
         const [sessions, meta] = await Promise.all([listChats(this.config), loadChatMeta()]);
 
         if (gen === this.changes) {
-          this.sessions = sessions;
+          this.sessions = reconcileChats(sessions, this.local);
           this.meta = meta;
         }
       } catch (e) {
@@ -246,6 +247,9 @@ export default {
         const title = nextChatTitle(this.rows.map((r) => r.title));
         const id = await startChat(this.config, title);
 
+        this.local.made[id] = { id, title, at: Date.now() };
+        delete this.local.ended[id];
+
         this.changes++;
         this.meta = await updateChatMeta({ [id]: { createdAt: new Date().toISOString() } });
         this.changes++;
@@ -276,6 +280,9 @@ export default {
         const p = promptById(this.config, list.opening);
         const text = p ? fillPrompt(p.text, subject, { reviewCount: await this.reviewCount(p.text, subject) }) : '';
         const id = await startChat(this.config, chatTitleFor(subject), text);
+
+        this.local.made[id] = { id, title: chatTitleFor(subject), at: Date.now() };
+        delete this.local.ended[id];
 
         this.changes++;
         this.meta = await updateChatMeta({
@@ -382,6 +389,8 @@ export default {
         this.opened = this.opened.filter((x) => x !== id);
         await new Promise((resolve) => setTimeout(resolve, 1000));
         await endChat(id);
+        delete this.local.made[id];
+        this.local.ended[id] = Date.now();
         this.changes++;
         this.meta = await updateChatMeta({ [id]: null });
         this.changes++;

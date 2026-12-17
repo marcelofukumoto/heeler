@@ -108,3 +108,35 @@ export function titleFromFirst(first, max = 60) {
 
   return line.length > max ? `${ line.slice(0, max - 1).trimEnd() }…` : line;
 }
+
+/** How long the page trusts what it did over a chat list that does not show it yet. */
+export const LOCAL_MS = 120000;
+
+/**
+ * The chat list as the agent answered it, corrected by what this page just did: chats it made are
+ * kept until the list has them, chats it ended are left out until the list drops them. The agent's
+ * list can lag (it may be read from a snapshot), and showing an ended chat again - or losing the one
+ * just opened - is worse than a list that is two minutes ahead. Each correction expires after
+ * LOCAL_MS. `local` is `{ made: { [id]: { id, title, at } }, ended: { [id]: at } }` and is updated in place.
+ */
+export function reconcileChats(listed = [], local = { made: {}, ended: {} }, now = Date.now()) {
+  const ids = new Set(listed.map((s) => s.id));
+
+  for (const [id, at] of Object.entries(local.ended)) {
+    if (!ids.has(id) || now - at > LOCAL_MS) {
+      delete local.ended[id];
+    }
+  }
+  for (const [id, s] of Object.entries(local.made)) {
+    if (ids.has(id) || now - s.at > LOCAL_MS) {
+      delete local.made[id];
+    }
+  }
+  const out = listed.filter((s) => !(s.id in local.ended));
+
+  for (const s of Object.values(local.made)) {
+    out.push({ id: s.id, title: s.title });
+  }
+
+  return out;
+}
