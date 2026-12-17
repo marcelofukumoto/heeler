@@ -100,6 +100,7 @@ export default {
 
   async mounted() {
     this.renamed = new Set();
+    this.changes = 0;
     window.addEventListener('hashchange', this.fromHash);
     document.addEventListener('visibilitychange', this.onVisible);
     try {
@@ -152,11 +153,17 @@ export default {
       if (!this.config || this.agentMissing) {
         return;
       }
+      // A chat made, ended or changed on this page while the list was being read would be undone by
+      // the older answer, so that answer is dropped; the next poll brings one that has it.
+      const gen = this.changes;
+
       try {
         const [sessions, meta] = await Promise.all([listChats(this.config), loadChatMeta()]);
 
-        this.sessions = sessions;
-        this.meta = meta;
+        if (gen === this.changes) {
+          this.sessions = sessions;
+          this.meta = meta;
+        }
       } catch (e) {
         this.flash(`Could not list the chats: ${ e.message }`);
       }
@@ -239,7 +246,9 @@ export default {
         const title = nextChatTitle(this.rows.map((r) => r.title));
         const id = await startChat(this.config, title);
 
+        this.changes++;
         this.meta = await updateChatMeta({ [id]: { createdAt: new Date().toISOString() } });
+        this.changes++;
         this.sessions = [...this.sessions, { id, title }];
         this.archived = false;
         this.open(id);
@@ -268,11 +277,13 @@ export default {
         const text = p ? fillPrompt(p.text, subject, { reviewCount: await this.reviewCount(p.text, subject) }) : '';
         const id = await startChat(this.config, chatTitleFor(subject), text);
 
+        this.changes++;
         this.meta = await updateChatMeta({
           [id]: {
             subject, list: list.id, createdAt: new Date().toISOString()
           }
         });
+        this.changes++;
         this.sessions = [...this.sessions, { id, title: chatTitleFor(subject) }];
         this.find = false;
         this.archived = false;
@@ -330,6 +341,7 @@ export default {
     async setTitle(id, title) {
       try {
         await renameChat(id, title);
+        this.changes++;
         this.sessions = this.sessions.map((s) => (s.id === id ? { ...s, title } : s));
       } catch (e) {
         this.flash(`Could not rename: ${ e.message }`);
@@ -340,6 +352,7 @@ export default {
       const id = this.current;
 
       try {
+        this.changes++;
         this.meta = await updateChatMeta({ [id]: { archived: flag } });
         this.flash(flag ? 'Archived. It is under Archived at the foot of the list.' : 'Back in the list.');
       } catch (e) {
@@ -351,6 +364,7 @@ export default {
       const id = this.current;
 
       try {
+        this.changes++;
         this.meta = await updateChatMeta({ [id]: { subject } });
         if (isPlaceholderTitle(this.chat?.title)) {
           this.setTitle(id, chatTitleFor(subject));
@@ -368,7 +382,9 @@ export default {
         this.opened = this.opened.filter((x) => x !== id);
         await new Promise((resolve) => setTimeout(resolve, 1000));
         await endChat(id);
+        this.changes++;
         this.meta = await updateChatMeta({ [id]: null });
+        this.changes++;
         this.sessions = this.sessions.filter((s) => s.id !== id);
         const next = this.visible[0];
 
