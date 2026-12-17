@@ -36,3 +36,8 @@ test('ago', () => {
   assert.equal(ago('2026-12-15T12:00:00Z', now), '2d ago');
   assert.equal(ago('', now), '');
 });
+
+test('{about} names the subject, or is nothing for a chat about nothing', () => {
+  assert.equal(fillPrompt('{about}Work.', pr), `This chat is about the pull request ${ pr.url } ("Keep modals open").\n\nWork.`);
+  assert.equal(fillPrompt('{about}Work.', null), 'Work.');
+});

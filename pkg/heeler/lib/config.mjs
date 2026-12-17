@@ -48,9 +48,9 @@ First run you can be strict if approves or not, second you can decrease the stri
  *
  * - repos: what every list is limited to, and the second row of tabs in Find work.
  * - lists: Find work's first row of tabs. Each list is one or more GitHub searches (merged, the
- *   repos added to each); `opening` is the prompt a chat started from the list opens with.
+ *   repos added to each); `opening` is the prompt a chat started from the list opens with ('' = none: the chat just starts).
  * - prompts: `button: true` ones are the chat header's buttons; `for` says on which chats (a chat
- *   about an issue, a pull request, or any). Placeholders: {url} {title} {ref} {repo} {number}
+ *   about an issue, a pull request, or any). Placeholders: {about} ("This chat is about the <kind> <url> (<title>).", or nothing) {url} {title} {ref} {repo} {number}
  *   {kind} and {reviewRun} ("So far you have posted N reviews ... this is run N+1", for PRs).
  * - chats: where they run. `project` names new chats (p-<project>-<n>); `listProjects` are the
  *   projects whose chats the list shows; `cwd`, `home` and `shellPrefix` are the pane's argv.
@@ -73,21 +73,21 @@ export const DEFAULT_CONFIG = Object.freeze({
   ],
   lists: [
     {
-      id: 'reviews', label: 'Review requests', queries: ['is:pr is:open review-requested:@me archived:false'], opening: 'review-start',
+      id: 'reviews', label: 'Review requests', queries: ['is:pr is:open review-requested:@me archived:false'], opening: '',
     },
     {
-      id: 'mine', label: 'My pull requests', queries: ['is:pr is:open author:@me archived:false', 'is:pr is:open assignee:@me archived:false'], opening: 'status',
+      id: 'mine', label: 'My pull requests', queries: ['is:pr is:open author:@me archived:false', 'is:pr is:open assignee:@me archived:false'], opening: '',
     },
     {
-      id: 'new-work', label: 'New work', queries: ['is:issue is:open assignee:@me -linked:pr archived:false'], opening: 'pickup',
+      id: 'new-work', label: 'New work', queries: ['is:issue is:open assignee:@me -linked:pr archived:false'], opening: '',
     },
   ],
   prompts: [
     {
-      id: 'work', label: 'Work on it', for: 'any', button: true, text: WORK_ON_IT,
+      id: 'work', label: 'Work on it', for: 'any', button: true, text: `{about}${ WORK_ON_IT }`,
     },
     {
-      id: 'review', label: 'Review it', for: 'any', button: true, text: `${ REVIEW_IT }{reviewRun}`,
+      id: 'review', label: 'Review it', for: 'any', button: true, text: `{about}${ REVIEW_IT }{reviewRun}`,
     },
     {
       id: 'status', label: 'Where it stands', for: 'any', button: false, text: 'This chat is about the {kind} {url} ("{title}"). Read it, its comments and its latest activity, and tell me where it stands and what is waiting on me.',

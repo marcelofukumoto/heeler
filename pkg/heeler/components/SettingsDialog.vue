@@ -399,7 +399,7 @@ export default {
         <section v-if="on === 'prompts'">
           <p class="hl-muted st__help">
             Buttons in a chat's header, and what chats started from Find work open with. Placeholders:
-            <code>{url}</code> <code>{title}</code> <code>{ref}</code> <code>{repo}</code> <code>{number}</code> <code>{kind}</code>
+            <code>{about}</code> ("This chat is about the pull request … (title).", or nothing) <code>{url}</code> <code>{title}</code> <code>{ref}</code> <code>{repo}</code> <code>{number}</code> <code>{kind}</code>
             and <code>{reviewRun}</code> (how many reviews you posted on the PR, so which run this is).
           </p>
           <div

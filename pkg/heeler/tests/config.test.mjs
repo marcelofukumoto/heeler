@@ -13,9 +13,13 @@ test('the seed holds the repos we handle, three lists and the prompts', () => {
   assert.ok(config.repos.includes('longhorn/longhorn-ui'));
   assert.deepEqual(config.lists.map((l) => l.id), ['reviews', 'mine', 'new-work']);
   assert.deepEqual(buttonPrompts(config, null).map((p) => p.label), ['Work on it', 'Review it']);
-  for (const l of config.lists) {
-    assert.ok(promptById(config, l.opening), `${ l.id } opens with a prompt that exists`);
+  // A chat started from Find work just starts: no list sends a first message unless configured to.
+  assert.deepEqual(config.lists.map((l) => l.opening), ['', '', '']);
+  for (const id of ['status', 'pickup', 'review-start']) {
+    assert.ok(promptById(config, id), `${ id } is there to pick as a list's opening`);
   }
+  // The buttons say what the chat is about, since the chat may have started empty.
+  assert.ok(buttonPrompts(config, null).every((p) => p.text.startsWith('{about}')));
 });
 
 test('anything missing or wrong falls back to the seed, and says so', () => {

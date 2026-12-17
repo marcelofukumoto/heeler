@@ -56,7 +56,10 @@ export function fillPrompt(text, subject, extra = {}) {
     reviewRun: reviewRunLine(extra.reviewCount),
   };
 
-  return String(text || '').replace(/\{(url|title|ref|repo|number|kind|reviewRun)\}/g, (_, k) => values[k]);
+  // What the chat is about, as a first paragraph - '' for a chat about nothing.
+  values.about = subject?.url ? `This chat is about the ${ values.kind } ${ values.url } ("${ values.title }").\n\n` : '';
+
+  return String(text || '').replace(/\{(about|url|title|ref|repo|number|kind|reviewRun)\}/g, (_, k) => values[k]);
 }
 
 /** "just now", "5m ago", "3h ago", "2d ago" - '' for no date. */
