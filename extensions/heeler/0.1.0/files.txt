@@ -1,0 +1,6 @@
+plugin/heeler-0.1.0.umd.min.heeler.js
+plugin/heeler-0.1.0.umd.min.heeler.js.map
+plugin/heeler-0.1.0.umd.min.js
+plugin/heeler-0.1.0.umd.min.js.map
+plugin/img/heeler.e61a6146.svg
+plugin/package.json
