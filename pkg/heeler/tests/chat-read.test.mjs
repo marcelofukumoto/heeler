@@ -30,7 +30,7 @@ function read(home, ids) {
   return JSON.parse(execFileSync('node', ['-e', CHAT_READ, home, projectKey(CWD), '', ...ids], { encoding: 'utf8' }));
 }
 
-const U = (i) => `0000000${ i }-0000-0000-0000-000000000000`;
+const U = (i) => `${ String(i).padStart(8, '0') }-0000-0000-0000-000000000000`;
 const old = '2026-01-01T00:00:00.000Z';
 const user = (content, extra = {}) => ({ type: 'user', timestamp: old, message: { role: 'user', content }, ...extra });
 const asst = (content) => ({ type: 'assistant', timestamp: old, message: { role: 'assistant', content } });
@@ -63,7 +63,7 @@ test('a chat that never ran, a bad id, and the cache', () => {
   assert.deepEqual(Object.keys(out), ['p-heeler-2']);
   assert.equal(out['p-heeler-2'].first, '');
   assert.ok(out['p-heeler-2'].last, 'falls back to when the chat was made');
-  assert.ok(fs.existsSync(path.join(root, '.heeler/read-cache-v2.json')));
+  assert.ok(fs.existsSync(path.join(root, '.heeler/read-cache-v3.json')));
 });
 
 test('a queued first message reads as working before the pane is up', () => {
@@ -160,4 +160,21 @@ test('a restart that appends settings to an old transcript is not work', () => {
   const out = readWith(home, ['p-heeler-11'], fakeTools(['p-heeler-11']));
 
   assert.equal(out['p-heeler-11'].state, 'idle');
+});
+
+test('a reply that ended the turn is your turn at once; a running command still counts', () => {
+  const t = new Date().toISOString();
+  const done = { type: 'assistant', timestamp: t, message: { role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text: 'OK' }] } };
+  const mid = { type: 'assistant', timestamp: t, message: { role: 'assistant', stop_reason: 'tool_use', content: [{ type: 'text', text: 'Let me look.' }] } };
+  const { home } = agentHome([
+    ['p-heeler-12', [{ ...user('hi'), timestamp: t }, done], U(12)],
+    ['p-heeler-13', [{ ...user('hi'), timestamp: t }, mid], U(13)],
+    ['p-heeler-14', [{ ...user('hi'), timestamp: t }, done], U(14)],
+  ]);
+  const ids = ['p-heeler-12', 'p-heeler-13', 'p-heeler-14'];
+  const out = readWith(home, ids, fakeTools(ids, ['1099 1022 /bin/sh /workspaces/.conversation/bin/conv-shell sleep 60']));
+
+  assert.equal(out['p-heeler-12'].state, 'idle');
+  assert.equal(out['p-heeler-13'].state, 'working');
+  assert.equal(out['p-heeler-14'].state, 'working', 'a command still running after the reply');
 });

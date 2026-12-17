@@ -17,7 +17,7 @@
 //   procs   commands running under its claude right now
 //
 // A chat's transcript is found by the id its pane recorded (<home>/../sessions/<id>.id). Parsed
-// transcripts are cached by size and modification time in <home>/../.heeler/read-cache-v2.json (the version changes with the rules), so a
+// transcripts are cached by size and modification time in <home>/../.heeler/read-cache-v3.json (the version changes with the rules), so a
 // poll re-reads only the chats that moved.
 export const CHAT_READ = String.raw`
 const fs = require('fs');
@@ -25,7 +25,7 @@ const cp = require('child_process');
 const [home, projKey, , ...ids] = process.argv.slice(1);
 const root = home.replace(/\/[^/]+$/, '');
 const sessions = root + '/sessions/';
-const cacheFile = root + '/.heeler/read-cache-v2.json';
+const cacheFile = root + '/.heeler/read-cache-v3.json';
 const URL_RE = /https?:\/\/[^\s<>()"'` + '`' + String.raw`[\]{}|\\^]+/g;
 const TRAIL = /[.,;:!?*_~>]+$/;
 const REF_RE = /(?:^|[\s(\[])([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#(\d+)\b/g;
@@ -57,7 +57,7 @@ function toolText(b) {
   }
 }
 function parse(lines) {
-  const p = { first: '', said: null, urls: [], now: null, step: '', last: '', lastRole: '', open: {}, launched: {}, done: {} };
+  const p = { first: '', said: null, urls: [], now: null, step: '', last: '', lastRole: '', lastStop: '', open: {}, launched: {}, done: {} };
   for (const line of lines) {
     if (!line) continue;
     let e; try { e = JSON.parse(line); } catch (x) { continue; }
@@ -68,6 +68,7 @@ function parse(lines) {
     if (e.isMeta) continue;
     if (e.type === 'assistant' && Array.isArray(c)) {
       p.lastRole = 'assistant';
+      p.lastStop = (e.message && e.message.stop_reason) || '';
       for (const b of c) {
         if (!b) continue;
         if (b.type === 'tool_use') {
@@ -81,6 +82,7 @@ function parse(lines) {
       continue;
     }
     p.lastRole = 'user';
+    p.lastStop = '';
     if (Array.isArray(c) && c.some((b) => b && b.type === 'tool_result')) {
       for (const b of c) {
         if (!b || b.type !== 'tool_result') continue;
@@ -145,7 +147,7 @@ for (const id of ids) {
       try { for (const f of fs.readdirSync(file.slice(0, -6) + '/subagents')) { if (now - fs.statSync(file.slice(0, -6) + '/subagents/' + f).mtimeMs < 45000) { recent = true; break; } } } catch (e) {}
     }
   }
-  p = p || { first: '', said: null, urls: [], now: null, step: '', last: '', lastRole: '', open: {}, launched: {}, done: {} };
+  p = p || { first: '', said: null, urls: [], now: null, step: '', last: '', lastRole: '', lastStop: '', open: {}, launched: {}, done: {} };
   const openNames = Object.values(p.open);
   const tasks = Object.entries(p.launched).filter(([t, at]) => !p.done[t] && now - Date.parse(at || 0) < SIX_H).length;
   const procs = alive ? procsOf(panes[id]) : 0;
@@ -156,7 +158,9 @@ for (const id of ids) {
   let state = 'idle';
   if (!alive) state = queued ? 'working' : 'asleep';
   else if (openNames.some((n) => n === 'AskUserQuestion' || n === 'ExitPlanMode')) state = 'input';
-  else if (queued || procs || tasks || recent || (fresh && (openNames.length || p.lastRole === 'user'))) state = 'working';
+  // A reply that ended the turn (stop_reason end_turn) means it's your turn now, however recent; only
+  // commands or background agents still running after it keep the chat working.
+  else if (queued || procs || tasks || (!(p.lastRole === 'assistant' && p.lastStop === 'end_turn') && (recent || (fresh && (openNames.length || p.lastRole === 'user'))))) state = 'working';
   out[id] = { state, first: p.first, said: p.said, urls: p.urls, now: p.now, step: p.step, last: p.last || madeAt, tasks, procs };
 }
 try { fs.mkdirSync(root + '/.heeler', { recursive: true }); fs.writeFileSync(cacheFile + '.tmp', JSON.stringify(keep)); fs.renameSync(cacheFile + '.tmp', cacheFile); } catch (e) {}
