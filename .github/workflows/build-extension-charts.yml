@@ -1,0 +1,65 @@
+# Publish Heeler as a Rancher extension to this repository's gh-pages branch.
+#
+# Rancher reads a Helm repository: index.yaml at the root of gh-pages, the chart archives under
+# assets/, the built extension under extensions/. The ClusterRepo points at this repo's Pages URL.
+#
+# Publishing = bumping pkg/heeler/package.json's version on main. A push that changes that file
+# without changing the version publishes nothing (the version is already in the index).
+name: Build and Release Extension Charts
+
+on:
+  workflow_dispatch:
+  release:
+    types: [released]
+  push:
+    branches: [main]
+    paths:
+      - 'pkg/heeler/package.json'
+
+defaults:
+  run:
+    shell: bash
+    working-directory: ./
+
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.decide.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: decide
+        run: |
+          version=$(node -p "require('./pkg/heeler/package.json').version")
+          git fetch --depth=1 origin gh-pages 2>/dev/null || true
+          if git show origin/gh-pages:index.yaml > /tmp/index.yaml 2>/dev/null && grep -qE "^[[:space:]]+version: ${version}$" /tmp/index.yaml; then
+            echo "heeler ${version} is already published"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-extension-charts:
+    needs: version-check
+    if: github.event_name != 'push' || needs.version-check.outputs.publish == 'true'
+    # rancher/dashboard's reusable workflow, pinned (creators-pkg-v3.1.1, the creator this repo was made with).
+    uses: rancher/dashboard/.github/workflows/build-extension-charts.yml@675fde161bd77979d6732bc9b8f10182552eb7a8
+    permissions:
+      contents: write
+      pull-requests: write
+    with:
+      target_branch: gh-pages
+      tagged_release: ${{ github.event_name == 'release' && github.ref_name || '' }}
+
+  # The publish step can succeed with a failed build inside it; check a bundle really landed.
+  verify-published:
+    needs: build-extension-charts
+    if: always() && needs.build-extension-charts.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          version=$(node -p "require('./pkg/heeler/package.json').version")
+          git fetch --depth=1 origin gh-pages
+          files=$(git ls-tree -r --name-only origin/gh-pages "extensions/heeler/${version}/plugin" || true)
+          echo "$files" | grep -qE '\.js$' || { echo "::error::heeler ${version} has no JavaScript on gh-pages"; exit 1; }
