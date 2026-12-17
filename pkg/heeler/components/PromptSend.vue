@@ -98,4 +98,11 @@ export default {
 .ps__note { margin: 0; font-size: 12px; }
 .ps__text { min-height: 260px; resize: vertical; font-family: var(--font-family-mono, ui-monospace, monospace); font-size: 13px; line-height: 1.5; }
 .ps__keys { margin-right: auto; font-size: 12px; }
+@media (max-width: 760px) {
+  .ps { max-width: none; height: 100%; }
+  .ps__to, .ps__keys { display: none; }
+  .ps__body { flex: 1; min-height: 0; padding: 10px 12px; }
+  .ps__text { flex: 1; min-height: 0; font-size: 16px; }
+  .ps .hl-modal__foot .hl-btn { flex: 1; justify-content: center; }
+}
 </style>

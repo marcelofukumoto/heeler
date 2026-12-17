@@ -634,4 +634,18 @@ export default {
 .st__triple { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .st__reset { margin-right: auto; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
 .st__foot-err { font-size: 12px; }
+@media (max-width: 760px) {
+  .st { max-width: none; height: 100%; }
+  .st__body { padding: 12px 14px; }
+  .st__grid { grid-template-columns: 1fr; gap: 4px; }
+  .st__grid .st__label { margin-top: 10px; }
+  .st__triple { grid-template-columns: 1fr; }
+  .st__add { flex-direction: column; }
+  .st__name { max-width: none; flex: 1 1 100%; }
+  .st__for { flex: 1; }
+  .st__queries, .st__prompt { font-size: 16px; }
+  .st__repo { padding: 8px 10px; }
+  .st__repo a { overflow-wrap: anywhere; min-width: 0; }
+  .st__reset, .st__foot-err { flex-basis: 100%; }
+}
 </style>

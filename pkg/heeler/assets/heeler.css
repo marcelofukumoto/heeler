@@ -90,7 +90,7 @@ a.hl-chip:hover { border-color: var(--hl-accent); color: var(--hl-accent-strong)
 .hl-pill--empty { opacity: 0.5; border-style: dashed; }
 
 .hl-modal-back {
-  position: fixed; inset: 0; z-index: 60; background: rgba(15, 20, 28, 0.45);
+  position: absolute; inset: 0; z-index: 60; background: rgba(15, 20, 28, 0.45);
   display: flex; align-items: center; justify-content: center; padding: 24px;
 }
 .hl-modal {
@@ -102,3 +102,22 @@ a.hl-chip:hover { border-color: var(--hl-accent); color: var(--hl-accent-strong)
 .hl-modal__foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; padding: 12px 18px; border-top: 1px solid var(--hl-line); }
 .hl-muted { color: var(--hl-muted); }
 .hl-error { color: var(--hl-bad); }
+
+/*
+ * Phones. Dialogs take the whole screen, controls get finger-sized, text fields are 16px (smaller makes
+ * iOS zoom in on focus), and tab rows scroll sideways instead of wrapping into a wall of pills.
+ */
+@media (max-width: 760px) {
+  .heeler input, .heeler textarea, .heeler select { font-size: 16px; }
+  .heeler .hl-btn { padding: 9px 14px; }
+  .heeler .hl-btn--small { padding: 7px 10px; font-size: 13px; }
+  .heeler .hl-field { padding: 9px 12px; }
+  .heeler .hl-modal-back { padding: 0; align-items: stretch; }
+  .heeler .hl-modal { border-radius: 0; box-shadow: none; }
+  .heeler .hl-modal__head { padding: calc(8px + env(safe-area-inset-top)) 10px 8px 14px; gap: 6px; }
+  .heeler .hl-modal__title { font-size: 17px; }
+  .heeler .hl-modal__foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+  .heeler .hl-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .heeler .hl-pill { padding: 6px 12px; font-size: 13px; }
+  .heeler .hl-tab { padding: 10px 12px; }
+}

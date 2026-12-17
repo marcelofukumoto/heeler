@@ -1,7 +1,7 @@
 {
   "name": "heeler",
   "description": "Chats with the agent, and the GitHub work they are about",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": false,
   "rancher": {
     "annotations": {

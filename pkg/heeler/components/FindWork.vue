@@ -401,4 +401,19 @@ export default {
 .fw__sig--pending, .fw__sig--required { color: var(--hl-wait); }
 .fw__comments { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--hl-muted); min-width: 34px; }
 .fw__foot { padding: 8px 18px; border-top: 1px solid var(--hl-line); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+@media (max-width: 760px) {
+  .fw { max-width: none; height: 100%; }
+  .fw .hl-modal__head { flex-wrap: wrap; }
+  .fw__search { order: 10; flex: 1 1 100%; width: auto; max-width: none; }
+  .fw__updated { display: none; }
+  .fw__lists { padding: 0 6px; }
+  .fw__repos { padding: 8px 12px; }
+  .fw__row { flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; padding: 12px 14px; }
+  .fw__kind { margin-top: 3px; }
+  .fw__main { flex: 1 1 calc(100% - 30px); }
+  .fw__title { font-size: 15px; line-height: 1.35; }
+  .fw__signals { width: auto; flex: 1; justify-content: flex-start; margin-left: 26px; }
+  .fw__row > .hl-btn { margin-left: auto; }
+  .fw__foot { display: none; }
+}
 </style>

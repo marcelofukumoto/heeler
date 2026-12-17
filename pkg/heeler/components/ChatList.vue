@@ -154,4 +154,13 @@ export default {
 .cl__when::before { content: '·'; margin-right: 8px; }
 .cl__empty { padding: 16px 8px; font-size: 13px; }
 .cl__archived { margin: 4px 8px 10px; align-self: flex-start; color: var(--hl-muted); }
+@media (max-width: 760px) {
+  .cl { border-right: 0; }
+  .cl__search { padding: 10px 12px 6px; }
+  .cl__search-icon { left: 24px; }
+  .cl__item { padding: 12px 12px 12px 14px; }
+  .cl__title { font-size: 15px; }
+  .cl__meta, .cl__doing { font-size: 13px; }
+  .cl__archived { margin-bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
 </style>

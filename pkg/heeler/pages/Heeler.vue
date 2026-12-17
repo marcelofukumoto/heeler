@@ -10,6 +10,7 @@ import '../assets/heeler.css';
 import HIcon from '../components/HIcon.vue';
 import ChatList from '../components/ChatList.vue';
 import ChatHeader from '../components/ChatHeader.vue';
+import ChatSheet from '../components/ChatSheet.vue';
 import PromptSend from '../components/PromptSend.vue';
 import FindWork from '../components/FindWork.vue';
 import SettingsDialog from '../components/SettingsDialog.vue';
@@ -31,6 +32,8 @@ const READ_MS = 6000;
 const LIST_MS = 20000;
 /** Chats whose pane stays mounted (socket open) after you leave them, so going back is instant. */
 const KEEP_PANES = 6;
+/** Below this width the page is a phone: the list and the chat are two screens, not two columns. */
+const PHONE = '(max-width: 760px)';
 
 function lastChat() {
   try {
@@ -43,7 +46,7 @@ function lastChat() {
 export default {
   name:       'HeelerPage',
   components: {
-    HIcon, ChatList, ChatHeader, PromptSend, FindWork, SettingsDialog,
+    HIcon, ChatList, ChatHeader, ChatSheet, PromptSend, FindWork, SettingsDialog,
   },
 
   data() {
@@ -69,6 +72,13 @@ export default {
       prompt:       null,
       toast:        '',
       now:          Date.now(),
+      // The phone layout: which screen shows, the app menu, the chat's action sheet, and the visible
+      // area (it shrinks when the keyboard opens, and the page follows it so the message box stays above).
+      narrow:       false,
+      screen:       'list',
+      menu:         false,
+      sheet:        false,
+      vv:           null,
     };
   },
 
@@ -96,6 +106,60 @@ export default {
 
       return { working: live.filter((r) => r.state === 'working').length, input: live.filter((r) => r.state === 'input').length };
     },
+    rootStyle() {
+      return this.narrow && this.vv ? {
+        top: `${ this.vv.top }px`, height: `${ this.vv.height }px`, bottom: 'auto',
+      } : null;
+    },
+    onChatScreen() {
+      return this.narrow && this.screen === 'chat' && !!this.chat;
+    },
+    /** What sits on top on a phone, for the back gesture to close first. */
+    topLayer() {
+      if (this.prompt) {
+        return 'prompt';
+      }
+      if (this.settingsTab) {
+        return 'settings';
+      }
+      if (this.find) {
+        return 'find';
+      }
+
+      return this.sheet ? 'sheet' : this.menu ? 'menu' : '';
+    },
+  },
+
+  watch: {
+    narrow(on) {
+      this.menu = false;
+      this.sheet = false;
+      if (on) {
+        this.screen = 'list';
+      }
+    },
+    chat(c) {
+      if (!c && this.screen === 'chat') {
+        this.screen = 'list';
+      }
+    },
+    // On a phone an open dialog, sheet or menu is a history entry, so the back gesture closes it
+    // rather than leaving the page; closing it with its own button takes that entry away again.
+    topLayer(now) {
+      if (!this.narrow) {
+        return;
+      }
+      if (now && !this.layerPushed) {
+        this.layerPushed = true;
+        this.$router.push({
+          path: this.$route.path, query: { ...this.$route.query, layer: '1' }, hash: location.hash,
+        }).catch(() => {});
+      } else if (!now && this.layerPushed) {
+        this.layerPushed = false;
+        this.ignorePop = true;
+        this.$router.back();
+      }
+    },
   },
 
   async mounted() {
@@ -103,7 +167,14 @@ export default {
     this.changes = 0;
     this.local = { made: {}, ended: {} };
     window.addEventListener('hashchange', this.fromHash);
+    window.addEventListener('popstate', this.onPop);
     document.addEventListener('visibilitychange', this.onVisible);
+    this.phone = window.matchMedia(PHONE);
+    this.narrow = this.phone.matches;
+    this.phone.addEventListener('change', this.onPhone);
+    window.visualViewport?.addEventListener('resize', this.onViewport);
+    window.visualViewport?.addEventListener('scroll', this.onViewport);
+    this.onViewport();
     try {
       const { config, problems } = await loadConfig();
 
@@ -129,6 +200,8 @@ export default {
 
     if (first) {
       this.open(first.id);
+      // A phone opens on the list, unless the address named a chat.
+      this.screen = this.narrow && location.hash.length > 1 && first.id === want ? 'chat' : 'list';
     }
     this.timers = [
       setInterval(() => !document.hidden && this.refreshReads(), READ_MS),
@@ -142,7 +215,11 @@ export default {
   beforeUnmount() {
     (this.timers || []).forEach(clearInterval);
     window.removeEventListener('hashchange', this.fromHash);
+    window.removeEventListener('popstate', this.onPop);
     document.removeEventListener('visibilitychange', this.onVisible);
+    this.phone?.removeEventListener('change', this.onPhone);
+    window.visualViewport?.removeEventListener('resize', this.onViewport);
+    window.visualViewport?.removeEventListener('scroll', this.onViewport);
   },
 
   methods: {
@@ -210,7 +287,93 @@ export default {
       }
     },
 
+    onPhone(e) {
+      this.narrow = e.matches;
+    },
+
+    onViewport() {
+      const v = window.visualViewport;
+
+      this.vv = v ? { top: Math.round(v.offsetTop), height: Math.round(v.height) } : null;
+    },
+
+    /** The phone's back (gesture or button): close what is on top, else leave the chat for the list. */
+    onPop() {
+      if (!this.narrow) {
+        return;
+      }
+      if (this.ignorePop) {
+        this.ignorePop = false;
+
+        return;
+      }
+      if (this.layerPushed) {
+        this.layerPushed = false;
+        this.closeTopLayer();
+
+        return;
+      }
+      if (this.pushed) {
+        this.pushed = false;
+        this.sheet = false;
+        this.screen = 'list';
+      }
+    },
+
+    closeTopLayer() {
+      if (this.prompt) {
+        this.prompt = null;
+      } else if (this.settingsTab) {
+        this.settingsTab = '';
+      } else if (this.find) {
+        this.find = false;
+      } else if (this.sheet) {
+        this.sheet = false;
+      } else {
+        this.menu = false;
+      }
+    },
+
+    /** Open a chat and, on a phone, go to its screen, as an entry the phone's back can leave. */
+    show(id) {
+      this.open(id, !this.narrow);
+      this.menu = false;
+      if (!this.narrow) {
+        return;
+      }
+      // Opened from a dialog: its history entry becomes the chat's, so back still lands on the list.
+      const fromLayer = this.layerPushed;
+      const query = { ...this.$route.query };
+
+      delete query.layer;
+      const to = {
+        path: this.$route.path, query, hash: `#${ id }`
+      };
+
+      this.layerPushed = false;
+      this.screen = 'chat';
+      if (fromLayer || this.pushed) {
+        this.pushed = true;
+        this.$router.replace(to).catch(() => {});
+      } else {
+        this.pushed = true;
+        this.$router.push(to).catch(() => {});
+      }
+    },
+
+    back() {
+      this.sheet = false;
+      if (this.pushed) {
+        this.$router.back();
+      } else {
+        this.screen = 'list';
+      }
+    },
+
     fromHash() {
+      if (this.narrow && this.screen === 'list') {
+        return;
+      }
       const id = decodeURIComponent(location.hash.slice(1));
 
       if (id && id !== this.current && this.rows.some((r) => r.id === id)) {
@@ -218,7 +381,7 @@ export default {
       }
     },
 
-    open(id) {
+    open(id, setHash = true) {
       const row = this.rows.find((r) => r.id === id);
 
       if (row && row.archived !== this.archived) {
@@ -226,7 +389,7 @@ export default {
       }
       this.current = id;
       this.opened = [id, ...this.opened.filter((x) => x !== id)].slice(0, KEEP_PANES);
-      if (location.hash.slice(1) !== id) {
+      if (setHash && location.hash.slice(1) !== id) {
         history.replaceState(history.state, '', `#${ id }`);
       }
       try {
@@ -257,7 +420,7 @@ export default {
         this.changes++;
         this.sessions = [...this.sessions, { id, title }];
         this.archived = false;
-        this.open(id);
+        this.show(id);
       } catch (e) {
         this.flash(`Could not start a chat: ${ e.message }`);
       }
@@ -298,7 +461,7 @@ export default {
         this.sessions = [...this.sessions, { id, title: chatTitleFor(subject) }];
         this.find = false;
         this.archived = false;
-        this.open(id);
+        this.show(id);
         ensureFirstMessage(this.config, id, text).catch(() => {});
       } catch (e) {
         this.flash(`Could not start a chat on ${ key }: ${ e.message }`);
@@ -309,7 +472,7 @@ export default {
 
     openFromFind(id) {
       this.find = false;
-      this.open(id);
+      this.show(id);
     },
 
     async askPrompt(p) {
@@ -405,6 +568,9 @@ export default {
         if (next) {
           this.open(next.id);
         }
+        if (this.narrow) {
+          this.back();
+        }
       } catch (e) {
         this.flash(`Could not end the chat: ${ e.message }`);
       }
@@ -430,64 +596,155 @@ export default {
 </script>
 
 <template>
-  <div class="heeler">
+  <div
+    :class="['heeler', { 'heeler--narrow': narrow }]"
+    :style="rootStyle"
+  >
     <header class="hb">
-      <span class="hb__brand">
-        <HIcon
-          name="dog"
-          :size="20"
-        />
-        Heeler
-      </span>
-      <span
-        v-if="counts.working || counts.input"
-        class="hb__counts"
-      >
+      <template v-if="onChatScreen">
+        <button
+          class="hb__icon-btn"
+          aria-label="Back to chats"
+          data-action="back"
+          @click="back"
+        >
+          <HIcon
+            name="back"
+            :size="20"
+          />
+        </button>
+        <span :class="['hl-dot', `hl-dot--${ chat.state }`]" />
+        <span class="hb__title">{{ chat.title }}</span>
+        <button
+          class="hb__icon-btn"
+          aria-label="Chat actions"
+          :aria-expanded="sheet"
+          data-action="chat-menu"
+          @click="sheet = true"
+        >
+          <HIcon
+            name="more"
+            :size="20"
+          />
+        </button>
+      </template>
+      <template v-else>
+        <span class="hb__brand">
+          <HIcon
+            name="dog"
+            :size="20"
+          />
+          Heeler
+        </span>
         <span
-          v-if="counts.working"
-          class="hb__count"
-        ><span class="hl-dot hl-dot--working" /> {{ counts.working }} working</span>
-        <span
-          v-if="counts.input"
-          class="hb__count"
-        ><span class="hl-dot hl-dot--input" /> {{ counts.input }} waiting for you</span>
-      </span>
-      <span class="hb__space" />
-      <button
-        class="hl-btn hl-btn--accent"
-        :disabled="!config"
-        data-action="find-work"
-        @click="find = true"
-      >
-        <HIcon name="briefcase" /> Find work
-      </button>
-      <button
-        class="hl-btn hb__btn"
-        :disabled="!config || agentMissing"
-        data-action="new-chat"
-        @click="newChat"
-      >
-        <HIcon name="plus" /> New chat
-      </button>
-      <button
-        class="hl-btn hb__btn hb__icon"
-        :disabled="!config"
-        title="Settings"
-        aria-label="Settings"
-        @click="settingsTab = 'repos'"
-      >
-        <HIcon name="gear" />
-      </button>
-      <router-link
-        class="hb__back"
-        :to="{ name: 'home' }"
-      >
-        Rancher <HIcon
-          name="external"
-          :size="13"
-        />
-      </router-link>
+          v-if="counts.working || counts.input"
+          class="hb__counts"
+        >
+          <span
+            v-if="counts.working"
+            class="hb__count"
+            :title="`${ counts.working } working`"
+          ><span class="hl-dot hl-dot--working" /> {{ counts.working }}<span class="hb__count-word"> working</span></span>
+          <span
+            v-if="counts.input"
+            class="hb__count"
+            :title="`${ counts.input } waiting for you`"
+          ><span class="hl-dot hl-dot--input" /> {{ counts.input }}<span class="hb__count-word"> waiting for you</span></span>
+        </span>
+        <span class="hb__space" />
+        <template v-if="!narrow">
+          <button
+            class="hl-btn hl-btn--accent"
+            :disabled="!config"
+            data-action="find-work"
+            @click="find = true"
+          >
+            <HIcon name="briefcase" /> Find work
+          </button>
+          <button
+            class="hl-btn hb__btn"
+            :disabled="!config || agentMissing"
+            data-action="new-chat"
+            @click="newChat"
+          >
+            <HIcon name="plus" /> New chat
+          </button>
+          <button
+            class="hl-btn hb__btn hb__icon"
+            :disabled="!config"
+            title="Settings"
+            aria-label="Settings"
+            @click="settingsTab = 'repos'"
+          >
+            <HIcon name="gear" />
+          </button>
+          <router-link
+            class="hb__back"
+            :to="{ name: 'home' }"
+          >
+            Rancher <HIcon
+              name="external"
+              :size="13"
+            />
+          </router-link>
+        </template>
+        <button
+          v-else
+          class="hb__icon-btn"
+          :aria-label="menu ? 'Close menu' : 'Menu'"
+          :aria-expanded="menu"
+          data-action="menu"
+          @click="menu = !menu"
+        >
+          <HIcon
+            :name="menu ? 'close' : 'menu'"
+            :size="20"
+          />
+        </button>
+      </template>
     </header>
+
+    <div
+      v-if="narrow && menu"
+      class="hm-menu-back"
+      @click.self="menu = false"
+    >
+      <nav
+        class="hm-menu"
+        aria-label="Heeler"
+      >
+        <button
+          class="hl-btn hl-btn--accent hm-menu__item"
+          :disabled="!config"
+          data-action="find-work"
+          @click="menu = false; find = true"
+        >
+          <HIcon name="briefcase" /> Find work
+        </button>
+        <button
+          class="hl-btn hm-menu__item"
+          :disabled="!config || agentMissing"
+          data-action="new-chat"
+          @click="menu = false; newChat()"
+        >
+          <HIcon name="plus" /> New chat
+        </button>
+        <button
+          class="hl-btn hm-menu__item"
+          :disabled="!config"
+          data-action="settings"
+          @click="menu = false; settingsTab = 'repos'"
+        >
+          <HIcon name="gear" /> Settings
+        </button>
+        <router-link
+          class="hl-btn hl-btn--ghost hm-menu__item"
+          :to="{ name: 'home' }"
+        >
+          <HIcon name="external" /> Back to Rancher
+        </router-link>
+      </nav>
+    </div>
 
     <p
       v-if="loadError || agentMissing"
@@ -496,7 +753,7 @@ export default {
       {{ loadError || 'The agents extension did not load, so there are no chats to show. Install it (Extensions), then reload.' }}
     </p>
 
-    <div class="hm">
+    <div :class="['hm', { 'hm--narrow': narrow, [`hm--${ screen }`]: narrow }]">
       <ChatList
         v-model:search="search"
         v-model:archived="archived"
@@ -506,11 +763,11 @@ export default {
         :archived-count="archivedCount"
         :loading="loading"
         :now="now"
-        @select="open"
+        @select="show"
       />
 
       <main class="hm__chat">
-        <template v-if="chat && config">
+        <template v-if="chat && config && !narrow">
           <ChatHeader
             :chat="chat"
             :config="config"
@@ -568,6 +825,19 @@ export default {
         </div>
       </main>
     </div>
+
+    <ChatSheet
+      v-if="narrow && sheet && chat && config"
+      :chat="chat"
+      :config="config"
+      :now="now"
+      @rename="(t) => setTitle(chat.id, t)"
+      @archive="setArchived"
+      @close="closeChat"
+      @prompt="askPrompt"
+      @link="link"
+      @dismiss="sheet = false"
+    />
 
     <FindWork
       v-if="find && config"
@@ -636,5 +906,29 @@ export default {
 .hm__empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--hl-muted); }
 .hm__empty .h-icon { color: var(--hl-accent); }
 .hm__empty-actions { display: flex; gap: 8px; }
-.hl-toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--hl-bar); color: var(--hl-bar-text); padding: 10px 16px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); z-index: 80; font-size: 13px; max-width: 80vw; }
+.hl-toast { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: var(--hl-bar); color: var(--hl-bar-text); padding: 10px 16px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); z-index: 80; font-size: 13px; max-width: 80vw; }
+
+/* The phone: one screen at a time, a compact bar, the menu and the chat's actions behind buttons. */
+.hb__icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 40px; height: 40px; border-radius: 8px; border: 0; background: transparent; color: var(--hl-bar-text);
+}
+.hb__icon-btn:active { background: rgba(255, 255, 255, 0.14); }
+.hb__title { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heeler--narrow .hb { padding: calc(6px + env(safe-area-inset-top)) 8px 6px; min-height: 52px; gap: 6px; }
+.heeler--narrow .hb__brand { padding-left: 6px; }
+.heeler--narrow .hb__counts { margin-left: 6px; gap: 10px; font-size: 13px; }
+.heeler--narrow .hb__count-word { display: none; }
+.hm--narrow { grid-template-columns: 1fr; }
+.hm--list .hm__chat, .hm--chat .hm__list { display: none; }
+.hm-menu-back { position: absolute; inset: calc(52px + env(safe-area-inset-top)) 0 0; z-index: 65; background: rgba(15, 20, 28, 0.35); }
+.hm-menu {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 16px;
+  background: var(--hl-bar); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25); animation: hm-drop 0.15s ease-out;
+}
+@keyframes hm-drop { from { transform: translateY(-8px); opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .hm-menu { animation: none; } }
+.hm-menu__item { justify-content: flex-start; padding: 12px 14px; font-size: 15px; }
+.hm-menu .hl-btn:not(.hl-btn--accent) { background: rgba(255, 255, 255, 0.06); color: var(--hl-bar-text); border-color: rgba(255, 255, 255, 0.18); }
+.hm-menu a.hl-btn { text-decoration: none; }
 </style>
