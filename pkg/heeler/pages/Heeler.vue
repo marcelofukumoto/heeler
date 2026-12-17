@@ -247,7 +247,9 @@ export default {
         const title = nextChatTitle(this.rows.map((r) => r.title));
         const id = await startChat(this.config, title);
 
-        this.local.made[id] = { id, title, at: Date.now() };
+        this.local.made[id] = {
+          id, title, at: Date.now()
+        };
         delete this.local.ended[id];
 
         this.changes++;
@@ -281,7 +283,9 @@ export default {
         const text = p ? fillPrompt(p.text, subject, { reviewCount: await this.reviewCount(p.text, subject) }) : '';
         const id = await startChat(this.config, chatTitleFor(subject), text);
 
-        this.local.made[id] = { id, title: chatTitleFor(subject), at: Date.now() };
+        this.local.made[id] = {
+          id, title: chatTitleFor(subject), at: Date.now()
+        };
         delete this.local.ended[id];
 
         this.changes++;

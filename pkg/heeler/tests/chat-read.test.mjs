@@ -149,3 +149,15 @@ test('states with a live pane: stale leftovers read idle, fresh ones working, a 
   assert.equal(out['p-heeler-10'].procs, 1, 'the MCP server is not a command');
   assert.equal(out['p-heeler-8'].said.text, 'go', 'an interruption is not something you said');
 });
+
+test('a restart that appends settings to an old transcript is not work', () => {
+  const { home } = agentHome([['p-heeler-11', [
+    asst([{ type: 'text', text: 'done' }]),
+    { type: 'mode', mode: 'normal', sessionId: 'x' },
+    { type: 'permission-mode', permissionMode: 'bypassPermissions', sessionId: 'x' },
+  ], U(11)]]);
+  // The file was just written (mtime now), but its newest message is old.
+  const out = readWith(home, ['p-heeler-11'], fakeTools(['p-heeler-11']));
+
+  assert.equal(out['p-heeler-11'].state, 'idle');
+});

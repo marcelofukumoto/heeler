@@ -139,7 +139,9 @@ for (const id of ids) {
       const hit = cache[uuid];
       p = hit && hit.size === st.size && hit.mtime === st.mtimeMs ? hit.p : parse(fs.readFileSync(file, 'utf8').split('\n'));
       keep[uuid] = { size: st.size, mtime: st.mtimeMs, p };
-      recent = now - st.mtimeMs < 45000;
+      // A message is written whole, so its time says when the chat last moved. The file's own time
+      // also moves when claude restarts and appends its settings, which is not work.
+      recent = now - Date.parse(p.last || 0) < 45000;
       try { for (const f of fs.readdirSync(file.slice(0, -6) + '/subagents')) { if (now - fs.statSync(file.slice(0, -6) + '/subagents/' + f).mtimeMs < 45000) { recent = true; break; } } } catch (e) {}
     }
   }
