@@ -12,15 +12,15 @@ entries:
       catalog.cattle.io/ui-component: plugins
       catalog.cattle.io/ui-extensions-version: '>= 3.0.0 < 4.0.0'
     apiVersion: v2
-    appVersion: 0.1.9
-    created: "2026-12-17T16:01:15.37773993Z"
+    appVersion: 0.1.10
+    created: "2026-12-17T16:09:32.284300994Z"
     description: Chats with the agent, and the GitHub work they are about
-    digest: b35994b2702decff8a3c32106e8bd7aee0aae520742d49079fae5bacc1ab6f0c
+    digest: e069aaa2b7192adec86bd3352535d89f33a43a855f4fe6dfe1efea242083c6aa
     name: heeler
     type: application
     urls:
-    - assets/heeler/heeler-0.1.9.tgz
-    version: 0.1.9
+    - assets/heeler/heeler-0.1.10.tgz
+    version: 0.1.10
   - annotations:
       catalog.cattle.io/certified: rancher
       catalog.cattle.io/display-name: Heeler
@@ -181,4 +181,4 @@ entries:
     urls:
     - assets/heeler/heeler-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-17T16:01:15.377422282Z"
+generated: "2026-12-17T16:09:32.283987413Z"
